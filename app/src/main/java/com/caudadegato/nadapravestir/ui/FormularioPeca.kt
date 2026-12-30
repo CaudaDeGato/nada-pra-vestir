@@ -129,6 +129,8 @@ fun FormularioPeca(
     form: FormPeca,
     aoMudar: (FormPeca) -> Unit,
     modifier: Modifier = Modifier,
+    /** Categoria, cores e tags começam abertas (peça nova) ou fechadas (edição). */
+    basicoAberto: Boolean = false,
     /** Campo da foto da etiqueta (fica dentro de "Cuidados"). */
     etiqueta: (@Composable () -> Unit)? = null,
 ) {
@@ -163,37 +165,39 @@ fun FormularioPeca(
         OutlinedTextField(form.nome, { aoMudar(form.copy(nome = it)) }, Modifier.fillMaxWidth(),
             label = { Text("Nome (opcional)") }, singleLine = true, keyboardOptions = maiuscula)
 
-        Text("Categoria", style = MaterialTheme.typography.titleSmall)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            CATEGORIAS.forEach { c -> Chip(c, form.categoria == c) { aoMudar(form.copy(categoria = c)) } }
+        SecaoDobravel("Categoria", form.categoria, abertaInicial = basicoAberto) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                CATEGORIAS.forEach { c -> Chip(c, form.categoria == c) { aoMudar(form.copy(categoria = c)) } }
+            }
         }
 
-        Text("Cores (até $MAX_CORES)", style = MaterialTheme.typography.titleSmall)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            agruparFamilias(coresProprias).forEach { linhas ->
-                val fam = FamiliaCor(linhas.first().nome, linhas.map { CorNomeada(it.nome, it.hex) })
-                val codigo = linhas.first().familia
-                ChipFamilia(fam, form.cores, ::alternarCor,
-                    aoAdicionarTom = if (fam.tons.size < MAX_TONS) ({ novaCor = codigo }) else null)
+        SecaoDobravel("Cores (até $MAX_CORES)", form.cores.joinToString(" · ") { it.nome }.ifEmpty { "Nenhuma cor escolhida" }, abertaInicial = basicoAberto) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                agruparFamilias(coresProprias).forEach { linhas ->
+                    val fam = FamiliaCor(linhas.first().nome, linhas.map { CorNomeada(it.nome, it.hex) })
+                    val codigo = linhas.first().familia
+                    ChipFamilia(fam, form.cores, ::alternarCor,
+                        aoAdicionarTom = if (fam.tons.size < MAX_TONS) ({ novaCor = codigo }) else null)
+                }
+                Chip(DE_TUDO.nome, form.cores.any { it.nome == DE_TUDO.nome }, { Bolinha(DE_TUDO.hex) }) { alternarCor(DE_TUDO) }
+                // Cores que a peça já tem mas não estão em nenhuma lista (ex.: cor apagada)
+                val conhecidas = coresProprias.map { it.nome } + DE_TUDO.nome
+                form.cores.filter { it.nome !in conhecidas }.forEach { c ->
+                    Chip(c.nome, true, { Bolinha(c.hex) }) { alternarCor(c) }
+                }
+                ChipPicotado("+ adicionar cor") { novaCor = "" }
             }
-            Chip(DE_TUDO.nome, form.cores.any { it.nome == DE_TUDO.nome }, { Bolinha(DE_TUDO.hex) }) { alternarCor(DE_TUDO) }
-            // Cores que a peça já tem mas não estão em nenhuma lista (ex.: cor apagada)
-            val conhecidas = coresProprias.map { it.nome } + DE_TUDO.nome
-            form.cores.filter { it.nome !in conhecidas }.forEach { c ->
-                Chip(c.nome, true, { Bolinha(c.hex) }) { alternarCor(c) }
-            }
-            ChipPicotado("+ adicionar cor") { novaCor = "" }
         }
 
-        Text("Tags", style = MaterialTheme.typography.titleSmall)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            val todas = (tagsProprias.map { it.nome } + form.tags).distinct().sortedWith(ordemAlfabetica)
-            todas.forEach { t ->
-                key(t) { Chip(t, t in form.tags, modifier = Modifier.brilhar(t == tagQueBrilha)) { alternarTag(t) } }
+        SecaoDobravel("Tags", form.tags.sortedWith(ordemAlfabetica).joinToString(" · ").ifEmpty { "Nenhuma tag escolhida" }, abertaInicial = basicoAberto) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val todas = (tagsProprias.map { it.nome } + form.tags).distinct().sortedWith(ordemAlfabetica)
+                todas.forEach { t ->
+                    key(t) { Chip(t, t in form.tags, modifier = Modifier.brilhar(t == tagQueBrilha)) { alternarTag(t) } }
+                }
+                ChipPicotado("+ adicionar tag") { novaTag = true }
             }
-            ChipPicotado("+ adicionar tag") { novaTag = true }
         }
-
 
         val resumoDetalhes = listOf(form.marca, form.tamanho, form.tecido,
             form.preco.takeIf { it.isNotBlank() }?.let { "R$ $it" } ?: "",

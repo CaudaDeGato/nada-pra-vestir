@@ -247,7 +247,7 @@ fun TelaAdicionar(vm: AdicionarViewModel = viewModel(), aoTerminar: () -> Unit) 
                     BotaoRetalho("✂️ Tentar recortar de novo", Modifier.fillMaxWidth(), cor = Cores.VerdeAgua) { vm.tentarDeNovo() }
                 }
 
-                FormularioPeca(vm.form, { vm.form = it }, etiqueta = { CampoEtiqueta(vm.etiqueta) { vm.etiqueta = it } })
+                FormularioPeca(vm.form, { vm.form = it }, basicoAberto = true, etiqueta = { CampoEtiqueta(vm.etiqueta) { vm.etiqueta = it } })
 
                 val ultima = vm.indice + 1 >= vm.total
                 BotaoRetalho(
