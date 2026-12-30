@@ -61,5 +61,5 @@ jobs:
           gh release create teste nada-pra-vestir.apk \
             --prerelease \
             --target "$GITHUB_SHA" \
-            --title "Versão de teste (build $((1000 + GITHUB_RUN_NUMBER)))" \
+            --title "Versão de teste (build $((29 + GITHUB_RUN_NUMBER)))" \
             --notes "Gerado automaticamente a partir do branch ${GITHUB_REF_NAME} (commit ${GITHUB_SHA::7}). Baixe o arquivo nada-pra-vestir.apk abaixo e abra no celular."

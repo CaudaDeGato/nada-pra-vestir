@@ -6,8 +6,8 @@ plugins {
 }
 
 // Cada build do GitHub ganha um número maior, assim o celular aceita como atualização.
-// O +1000 garante que fique acima das versões geradas antes deste repositório.
-val numeroBuild = 1000 + (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+// O +29 continua a contagem de antes deste repositório (a última versão era a 30).
+val numeroBuild = 29 + (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
 
 android {
     namespace = "com.caudadegato.nadapravestir"
