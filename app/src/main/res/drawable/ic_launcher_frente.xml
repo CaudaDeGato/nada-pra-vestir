@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- encosto e pés da cadeira -->
+    <path android:fillColor="#00000000" android:strokeColor="#2A2338" android:strokeWidth="4"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M38,30 L38,62 M70,30 L70,62 M34,62 L74,62 M38,62 L36,82 M70,62 L72,82" />
+    <!-- pilha de roupa -->
+    <path android:fillColor="#F2B33D" android:strokeColor="#2A2338" android:strokeWidth="2"
+        android:pathData="M33,52 Q54,44 76,52 L76,60 Q54,54 33,60 Z" />
+    <path android:fillColor="#2BB3A3" android:strokeColor="#2A2338" android:strokeWidth="2"
+        android:pathData="M35,44 Q52,36 72,44 L74,52 Q54,46 34,52 Z" />
+    <path android:fillColor="#9B7BE0" android:strokeColor="#2A2338" android:strokeWidth="2"
+        android:pathData="M40,34 Q54,28 68,36 L70,44 Q52,38 36,44 Z" />
+    <!-- manga caindo com linha solta -->
+    <path android:fillColor="#F07AB0" android:strokeColor="#2A2338" android:strokeWidth="2"
+        android:pathData="M72,46 L80,58 L75,61 L68,50 Z" />
+    <path android:fillColor="#00000000" android:strokeColor="#FBF1E1" android:strokeWidth="1.2"
+        android:pathData="M78,60 Q80,66 76,70" />
+</vector>

@@ -1,0 +1,32 @@
+# Nada Pra Vestir
+
+App Android pessoal de guarda-roupa e styling (Kotlin + Jetpack Compose + Room/SQLite).
+
+## Como instalar no celular
+
+1. No celular, abra o Chrome e entre em **github.com/caudadegato/nada-pra-vestir-app/releases**.
+2. Em **"Versão de teste"**, toque em **nada-pra-vestir.apk** para baixar.
+3. Abra o arquivo baixado. Se o Android avisar sobre "fontes desconhecidas", toque em **Configurações** e ative **Permitir desta fonte** para o Chrome; volte e toque em **Instalar**.
+4. Para atualizar, repita os passos: o app novo instala por cima, sem perder as peças.
+
+Cada envio de código gera um APK novo automaticamente (aba **Actions** do GitHub).
+
+## Onde ficam os dados
+
+- Banco SQLite `nada_pra_vestir.db` (dentro do app).
+- Tabela `pecas`: os dados de cada peça.
+- Tabela `imagens`: duas fotos WebP por peça (`recorte` sem fundo e `fundo` com o fundo original), guardadas como BLOB junto com o nome de arquivo (`nomeArquivo`).
+- Tabelas `looks` e `look_pecas`: os looks salvos e quais peças cada um usa.
+- **Mais → Exportar tudo** gera um ZIP com `imagens/*.webp`, `pecas.json`, `pecas.csv`, `looks.json`, `looks.csv`, uma cópia do banco e um LEIA-ME.
+
+### Extrair as fotos direto do banco (emergência)
+
+No Termux (ou qualquer computador com `sqlite3`):
+
+```sh
+sqlite3 nada_pra_vestir.db "SELECT writefile(nomeArquivo, dados) FROM imagens;"
+```
+
+## Fontes
+
+Fredoka e Nunito, sob a SIL Open Font License 1.1 (textos em `app/src/main/assets/licencas`).
