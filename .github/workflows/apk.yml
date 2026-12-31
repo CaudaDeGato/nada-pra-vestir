@@ -20,20 +20,20 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      # A chave e a senha vêm dos Secrets (CHAVE_APP_BASE64 e SENHA_CHAVE_APP). Sem elas o APK não instalaria por cima do app, então para aqui.
+      # A chave e a senha vêm dos Secrets (KEYSTORE_B64 e KEYSTORE_SENHA). Sem elas o APK não instalaria por cima do app, então para aqui.
       - name: Preparar a chave do app
         env:
-          CHAVE_APP_BASE64: ${{ secrets.CHAVE_APP_BASE64 }}
-          SENHA_CHAVE_APP: ${{ secrets.SENHA_CHAVE_APP }}
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_SENHA: ${{ secrets.KEYSTORE_SENHA }}
         run: |
-          if [ -z "$CHAVE_APP_BASE64" ]; then echo "::error::Falta o Secret CHAVE_APP_BASE64"; exit 1; fi
-          if [ -z "$SENHA_CHAVE_APP" ]; then echo "::error::Falta o Secret SENHA_CHAVE_APP"; exit 1; fi
-          printf '%s' "$CHAVE_APP_BASE64" | base64 --decode --ignore-garbage > "$RUNNER_TEMP/app.keystore"
+          if [ -z "$KEYSTORE_B64" ]; then echo "::error::Falta o Secret KEYSTORE_B64"; exit 1; fi
+          if [ -z "$KEYSTORE_SENHA" ]; then echo "::error::Falta o Secret KEYSTORE_SENHA"; exit 1; fi
+          printf '%s' "$KEYSTORE_B64" | base64 --decode --ignore-garbage > "$RUNNER_TEMP/app.keystore"
 
       - name: Compilar o app
         env:
           CHAVE_APP: ${{ runner.temp }}/app.keystore
-          SENHA_CHAVE_APP: ${{ secrets.SENHA_CHAVE_APP }}
+          KEYSTORE_SENHA: ${{ secrets.KEYSTORE_SENHA }}
         run: ./gradlew assembleDebug --stacktrace
 
       # Confere se o APK saiu com a assinatura de sempre (a impressão digital é pública, não é segredo).

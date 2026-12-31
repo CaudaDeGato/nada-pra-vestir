@@ -24,11 +24,11 @@ android {
 
     signingConfigs {
         // A chave fixa do app NÃO fica no repositório: o GitHub Actions a recebe dos Secrets e passa o caminho
-        // em CHAVE_APP e a senha em SENHA_CHAVE_APP. É ela que deixa a versão nova instalar por cima da antiga, sem apagar os dados.
+        // em CHAVE_APP e a senha em KEYSTORE_SENHA. É ela que deixa a versão nova instalar por cima da antiga, sem apagar os dados.
         // Sem CHAVE_APP, usa a chave de testes da própria máquina (o APK não atualiza o app já instalado).
         getByName("debug") {
             System.getenv("CHAVE_APP")?.takeIf { it.isNotEmpty() }?.let {
-                val senha = System.getenv("SENHA_CHAVE_APP")
+                val senha = System.getenv("KEYSTORE_SENHA")
                 storeFile = file(it)
                 storePassword = senha
                 keyPassword = senha

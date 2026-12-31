@@ -4,7 +4,7 @@ App Android pessoal de guarda-roupa e styling (Kotlin + Jetpack Compose + Room/S
 
 ## Como instalar no celular
 
-1. No celular, abra o Chrome e entre em **github.com/caudadegato/nada-pra-vestir-app/releases**.
+1. No celular, abra o Chrome e entre em **github.com/caudadegato/nada-pra-vestir/releases**.
 2. Em **"Versão de teste"**, toque em **nada-pra-vestir.apk** para baixar.
 3. Abra o arquivo baixado. Se o Android avisar sobre "fontes desconhecidas", toque em **Configurações** e ative **Permitir desta fonte** para o Chrome; volte e toque em **Instalar**.
 4. Para atualizar, repita os passos: o app novo instala por cima, sem perder as peças.
