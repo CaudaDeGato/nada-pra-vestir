@@ -3,13 +3,16 @@
 package com.caudadegato.nadapravestir.ui
 
 import android.content.Context
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
@@ -122,5 +125,8 @@ private fun esquema(c: Paleta) = lightColorScheme(
 
 @Composable
 fun TemaNadaPraVestir(conteudo: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = esquema(Cores.paleta), typography = Tipografia, content = conteudo)
+    MaterialTheme(colorScheme = esquema(Cores.paleta), typography = Tipografia) {
+        // Pinta o fundo de todas as telas. Sem isso, as que não têm Scaffold mostram o fundo fixo da janela (creme do Retalhos).
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, content = conteudo)
+    }
 }
