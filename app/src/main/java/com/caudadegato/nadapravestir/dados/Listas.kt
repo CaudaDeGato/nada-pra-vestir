@@ -36,6 +36,12 @@ val DE_TUDO = CorNomeada("De tudo um pouco", "*")
 
 val TODAS_CORES_PADRAO = FAMILIAS_COR.flatMap { it.tons }
 
+/** Cores que a sugestão automática pode usar: as prontas do app que ainda estão na lista do usuário. */
+fun coresParaSugerir(naLista: List<CorNomeada>): List<CorNomeada> {
+    val prontas = TODAS_CORES_PADRAO.map { it.nome }.toSet()
+    return naLista.filter { it.nome in prontas }
+}
+
 val TAGS_PADRAO = listOf(
     "Casual", "Trabalho", "Festa", "Academia", "Ficar em casa", "Praia",
     "Verão", "Inverno", "Meia-estação", "Favorita",

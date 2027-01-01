@@ -51,6 +51,21 @@ data class Peca(
     @ColumnInfo(defaultValue = "''") val cuidados: String = "",
 )
 
+/** As cores da peça, na ordem, cada nome com o seu código. */
+fun Peca.listaDeCores(): List<CorNomeada> {
+    val nomes = cor.split(",").map { it.trim() }
+    val hexes = corHex.split(",").map { it.trim() }
+    return nomes.mapIndexed { i, n -> CorNomeada(n, hexes.getOrElse(i) { "#888888" }) }.filter { it.nome.isNotEmpty() }
+}
+
+/** A peça com a cor [antiga] trocada pela [nova] (ou sem ela, se for null). Devolve null se a peça não usa essa cor. */
+fun Peca.comCorTrocada(antiga: String, nova: CorNomeada?): Peca? {
+    val cores = listaDeCores()
+    if (cores.none { it.nome == antiga }) return null
+    val novas = cores.mapNotNull { if (it.nome == antiga) nova else it }.distinctBy { it.nome }
+    return copy(cor = novas.joinToString(", ") { it.nome }, corHex = novas.joinToString(",") { it.hex })
+}
+
 object OrigemPeca {
     val OPCOES = listOf("nova" to "Nova", "brecho" to "Brechó", "presente" to "Presente", "troca" to "Troca")
     fun nome(codigo: String) = OPCOES.firstOrNull { it.first == codigo }?.second ?: codigo
@@ -167,6 +182,9 @@ abstract class PecaDao {
     @Query("SELECT * FROM opcoes WHERE tipo = :tipo ORDER BY ordem, id")
     abstract fun opcoes(tipo: String): Flow<List<Opcao>>
 
+    @Query("SELECT * FROM opcoes WHERE tipo = :tipo ORDER BY ordem, id")
+    abstract suspend fun opcoesAgora(tipo: String): List<Opcao>
+
     @Insert
     abstract suspend fun inserirOpcao(opcao: Opcao)
 
@@ -197,19 +215,36 @@ abstract class PecaDao {
         if (mudadas.isNotEmpty()) atualizarPecas(mudadas)
     }
 
-    /** Troca nome e código de uma cor em todas as peças que usam ela. */
+    /** Troca uma cor (ou tira, se [nova] for null) em todas as peças que usam ela. */
     @Transaction
-    open suspend fun trocarCorNasPecas(antigo: String, novo: String, novoHex: String) {
-        val mudadas = todasAgora().mapNotNull { p ->
-            val nomes = p.cor.split(",").map { it.trim() }
-            val i = nomes.indexOf(antigo)
-            if (i < 0) return@mapNotNull null
-            val hexes = p.corHex.split(",").map { it.trim() }.toMutableList()
-            while (hexes.size < nomes.size) hexes += "#888888"
-            hexes[i] = novoHex
-            p.copy(cor = nomes.joinToString(", ") { if (it == antigo) novo else it }, corHex = hexes.joinToString(","))
-        }
+    open suspend fun trocarCorNasPecas(antiga: String, nova: CorNomeada?) {
+        val mudadas = todasAgora().mapNotNull { it.comCorTrocada(antiga, nova) }
         if (mudadas.isNotEmpty()) atualizarPecas(mudadas)
+    }
+
+    /**
+     * Tira das peças as sobras de uma cor apagada que tinha esse nome. Sem isso, criar uma cor com o nome
+     * de uma que já foi apagada fazia ela "aparecer sozinha" em todas as peças que usavam a antiga.
+     */
+    private suspend fun tirarSobrasComNome(nome: String, menos: String? = null) {
+        todasAgora().flatMap { it.listaDeCores() }.map { it.nome }.distinct()
+            .filter { it.equals(nome, ignoreCase = true) && it != menos }
+            .forEach { trocarCorNasPecas(it, null) }
+    }
+
+    /** Cria uma cor na lista (e acerta a ordem das [outras], se vierem). Nenhuma peça salva muda de cor por causa disso. */
+    @Transaction
+    open suspend fun criarCor(cor: Opcao, outras: List<Opcao> = emptyList()) {
+        tirarSobrasComNome(cor.nome)
+        if (outras.isNotEmpty()) atualizarOpcoes(outras)
+        inserirOpcao(cor)
+    }
+
+    /** Apaga a cor da lista e tira ela das peças. */
+    @Transaction
+    open suspend fun apagarCor(cor: Opcao) {
+        apagarOpcao(cor)
+        trocarCorNasPecas(cor.nome, null)
     }
 
     @Transaction
@@ -227,8 +262,9 @@ abstract class PecaDao {
     /** Muda nome e/ou código de uma cor; as peças que usam ela acompanham. */
     @Transaction
     open suspend fun editarCor(cor: Opcao, novo: String, novoHex: String) {
+        tirarSobrasComNome(novo, menos = cor.nome)
         atualizarOpcoes(listOf(cor.copy(nome = novo, hex = novoHex)))
-        trocarCorNasPecas(cor.nome, novo, novoHex)
+        trocarCorNasPecas(cor.nome, CorNomeada(novo, novoHex))
     }
 
     @Insert

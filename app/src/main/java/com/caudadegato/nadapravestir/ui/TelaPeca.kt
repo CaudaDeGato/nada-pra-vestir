@@ -196,7 +196,7 @@ fun TelaPeca(pecaId: Long, pecas: List<Peca>, looks: List<LookComPecas>, aoAbrir
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             coresDaPeca(p).forEach { Bolinha(it.hex, 18) }
-            Text("${p.categoria} · ${p.cor}" + (if (p.marca.isNotEmpty()) " · ${p.marca}" else ""),
+            Text(p.categoria + (if (p.cor.isNotEmpty()) " · ${p.cor}" else "") + (if (p.marca.isNotEmpty()) " · ${p.marca}" else ""),
                 style = MaterialTheme.typography.bodyLarge)
         }
         Text("Adicionada em " + SimpleDateFormat("dd/MM/yyyy", Locale("pt", "BR")).format(Date(p.criadoEm)),

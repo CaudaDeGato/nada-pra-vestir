@@ -8,7 +8,6 @@ import android.graphics.Matrix
 import android.net.Uri
 import android.os.Build
 import androidx.exifinterface.media.ExifInterface
-import com.caudadegato.nadapravestir.dados.TODAS_CORES_PADRAO
 import com.caudadegato.nadapravestir.dados.CorNomeada
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.segmentation.subject.SubjectSegmentation
@@ -165,7 +164,7 @@ object ProcessadorImagem {
     }
 
     /** Sugere a cor da peça: a cor mais frequente entre os pixels visíveis do recorte. */
-    fun sugerirCor(recorte: Bitmap): CorNomeada {
+    fun sugerirCor(recorte: Bitmap, cores: List<CorNomeada>): CorNomeada? {
         val passo = max(1, max(recorte.width, recorte.height) / 120)
         val contagem = HashMap<Int, IntArray>() // chave = cor reduzida; valor = [qtd, somaR, somaG, somaB]
         var y = 0
@@ -183,9 +182,9 @@ object ProcessadorImagem {
             }
             y += passo
         }
-        val melhor = contagem.values.maxByOrNull { it[0] } ?: return TODAS_CORES_PADRAO.first()
+        val melhor = contagem.values.maxByOrNull { it[0] } ?: return null
         val r = melhor[1] / melhor[0]; val g = melhor[2] / melhor[0]; val b = melhor[3] / melhor[0]
-        return TODAS_CORES_PADRAO.minBy {
+        return cores.minByOrNull {
             val c = Color.parseColor(it.hex)
             val dr = Color.red(c) - r; val dg = Color.green(c) - g; val db = Color.blue(c) - b
             2 * dr * dr + 4 * dg * dg + 3 * db * db
