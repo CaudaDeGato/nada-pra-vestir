@@ -54,6 +54,8 @@ class MontarViewModel(app: Application) : AndroidViewModel(app) {
     /** Peças do look em edição que não couberam nas fileiras (duas na mesma): são mantidas ao salvar. */
     private var sobras: Set<Long> = emptySet()
     private var comecou = false
+    /** false = as fileiras ligadas aqui valem só desta vez (ao montar um look direto no calendário). */
+    var lembrarFileiras = true
 
     private fun carregarFileiras(): List<Fileira> {
         val salvas = prefs.getString("fileiras", null)?.split(",")
@@ -68,6 +70,12 @@ class MontarViewModel(app: Application) : AndroidViewModel(app) {
         escolhas = listOf(Fileira.CIMA, Fileira.BAIXO, Fileira.CALCADOS).filter { it in visiveis }
             .associateWith { daFileira(it, pecas).firstOrNull()?.id }
         pedido++
+    }
+
+    /** Como [comecar], mas já com estas peças. */
+    fun comecarCom(ids: Set<Long>, pecas: List<Peca>) {
+        if (comecou || pecas.isEmpty()) return
+        porNasFileiras(ids, pecas)
     }
 
     /** Peças que aparecem numa fileira. */
@@ -90,17 +98,22 @@ class MontarViewModel(app: Application) : AndroidViewModel(app) {
         } else {
             visiveis = Fileira.entries.filter { it in visiveis || it == f }
         }
-        prefs.edit().putString("fileiras", visiveis.joinToString(",") { it.name }).apply()
+        if (lembrarFileiras) prefs.edit().putString("fileiras", visiveis.joinToString(",") { it.name }).apply()
     }
 
     // ---- Salvar e editar ----
 
     fun editar(look: LookComPecas, pecas: List<Peca>) {
-        comecou = true
-        val doLook = look.pecas(pecas)
-        val umaPorFileira = doLook.distinctBy { Fileira.da(it.categoria) }
         editando = look.look
-        pecasDoEditado = look.pecaIds
+        porNasFileiras(look.pecaIds, pecas)
+    }
+
+    /** Põe estas peças nas fileiras (liga as fileiras que faltarem). */
+    fun porNasFileiras(ids: Set<Long>, pecas: List<Peca>) {
+        comecou = true
+        val doLook = pecas.filter { it.id in ids }.sortedBy { Fileira.da(it.categoria).ordinal }
+        val umaPorFileira = doLook.distinctBy { Fileira.da(it.categoria) }
+        pecasDoEditado = ids
         sobras = (doLook - umaPorFileira.toSet()).map { it.id }.toSet()
         travadas = emptySet()
         escolhas = umaPorFileira.associate { Fileira.da(it.categoria) to it.id }
@@ -174,7 +187,13 @@ class MontarViewModel(app: Application) : AndroidViewModel(app) {
         rodada++
     }
 
-    /** "Vou Assim Mesmo!": o look sorteado vai para as fileiras. */
+    /** As peças sorteadas que ainda existem. */
+    fun idsSorteados(pecas: List<Peca>): Set<Long> {
+        val existentes = pecas.map { it.id }.toSet()
+        return sorteadas.values.filterNotNull().filter { it in existentes }.toSet()
+    }
+
+    /** O look sorteado vai para as fileiras. */
     fun aceitarSorte() {
         escolhas = sorteadas
         travadas = travadasSorte

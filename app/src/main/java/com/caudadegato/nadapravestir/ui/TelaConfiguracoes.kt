@@ -318,6 +318,8 @@ fun TelaConfiguracoes(aoVoltar: () -> Unit) {
             }
         }
 
+        CartaoCalendario()
+
         // ---------- TAGS ----------
         Cartao("🏷️ Tags") {
             Text(if (apagandoTags) "Toque no ✕ para apagar. Ela sai também das peças."
@@ -511,7 +513,7 @@ fun TelaConfiguracoes(aoVoltar: () -> Unit) {
 }
 
 @Composable
-private fun Cartao(titulo: String, conteudo: @Composable ColumnScope.() -> Unit) {
+internal fun Cartao(titulo: String, conteudo: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Cores.CremeClaro)
             .pesponto(Cores.Tinta.copy(alpha = 0.25f), raio = 18.dp).padding(18.dp),

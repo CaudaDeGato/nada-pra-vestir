@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.Uri
 import com.caudadegato.nadapravestir.dados.BancoDeDados
 import com.caudadegato.nadapravestir.dados.OrigemPeca
+import com.caudadegato.nadapravestir.dados.Peca
+import com.caudadegato.nadapravestir.imagem.Selfies
 import com.caudadegato.nadapravestir.ui.simbolosDaPeca
 import java.util.TimeZone
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +23,7 @@ import java.util.zip.ZipOutputStream
  *  - imagens/   todas as fotos das peças em .webp (recorte e com fundo)
  *  - pecas.json e pecas.csv com os dados
  *  - looks.json e looks.csv com os looks salvos
+ *  - calendario.json, calendario.csv e selfies/ com o que foi usado e planejado em cada dia
  *  - banco/nada_pra_vestir.db  cópia do banco SQLite inteiro
  *  - LEIA-ME.txt
  */
@@ -100,6 +103,35 @@ object Exportador {
                 }
                 texto(zip, "looks.json", JSONObject().put("app", "Nada Pra Vestir").put("looks", looksJson).toString(2))
                 texto(zip, "looks.csv", "\uFEFF" + looksCsv)
+
+                // Calendário: um look por linha, e as selfies originais numa pasta.
+                val selfies = banco.calendario().selfiesAgora().filter { Selfies.arquivo(context, it).exists() }
+                for (s in selfies) {
+                    zip.putNextEntry(ZipEntry("selfies/${s.nomeArquivo}"))
+                    Selfies.arquivo(context, s).inputStream().use { it.copyTo(zip) }
+                    zip.closeEntry()
+                }
+                val calendarioJson = JSONArray()
+                val calendarioCsv = StringBuilder("dia,situacao,look,ids_das_pecas,pecas,selfies\n")
+                fun linha(dia: String, situacao: String, nome: String, doLook: List<Peca>, fotos: List<String>) {
+                    calendarioJson.put(JSONObject().apply {
+                        put("dia", dia); put("situacao", situacao); put("look", nome)
+                        put("pecas", JSONArray(doLook.map { JSONObject().put("id", it.id).put("nome", it.nome) }))
+                        put("selfies", JSONArray(fotos))
+                    })
+                    calendarioCsv.append(listOf(dia, situacao, nome, doLook.joinToString("; ") { it.id.toString() },
+                        doLook.joinToString("; ") { it.nome }, fotos.joinToString("; ")).joinToString(",") { campoCsv(it) }).append('\n')
+                }
+                for (r in banco.calendario().todosAgora()) {
+                    linha(r.registro.dia, r.registro.situacao, r.registro.nome, r.pecas(pecas),
+                        selfies.filter { it.registroId == r.registro.id }.map { "selfies/${it.nomeArquivo}" })
+                }
+                // Selfies de dias sem look
+                selfies.filter { it.registroId == null }.groupBy { it.dia }.forEach { (dia, fotos) ->
+                    linha(dia, "só selfie", "", emptyList(), fotos.map { "selfies/${it.nomeArquivo}" })
+                }
+                texto(zip, "calendario.json", JSONObject().put("app", "Nada Pra Vestir").put("calendario", calendarioJson).toString(2))
+                texto(zip, "calendario.csv", "\uFEFF" + calendarioCsv)
                 texto(zip, "LEIA-ME.txt", LEIA_ME)
 
                 val arquivoBanco = context.getDatabasePath(BancoDeDados.NOME_ARQUIVO)
@@ -131,6 +163,9 @@ object Exportador {
         pecas.csv     Os mesmos dados em planilha (Excel, Google Planilhas, LibreOffice).
         looks.json    Os looks salvos e quais peças cada um usa.
         looks.csv     Os mesmos looks em planilha.
+        calendario.json  O que você usou e planejou em cada dia, com as peças e as selfies.
+        calendario.csv   O mesmo calendário em planilha.
+        selfies/      As selfies originais, sem comprimir.
         banco/        Cópia do banco SQLite do app (abre no "DB Browser for SQLite").
 
         Tudo aqui é formato aberto: dá para usar mesmo se o app deixar de existir.

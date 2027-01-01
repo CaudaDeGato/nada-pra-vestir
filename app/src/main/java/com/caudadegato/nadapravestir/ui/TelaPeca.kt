@@ -51,10 +51,13 @@ import com.caudadegato.nadapravestir.NadaPraVestirApp
 import com.caudadegato.nadapravestir.dados.LookComPecas
 import com.caudadegato.nadapravestir.dados.OrigemPeca
 import com.caudadegato.nadapravestir.dados.Peca
+import com.caudadegato.nadapravestir.dados.RegistroComPecas
 import com.caudadegato.nadapravestir.dados.StatusPeca
 import com.caudadegato.nadapravestir.dados.TipoImagem
+import com.caudadegato.nadapravestir.dados.usos
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
+import java.time.LocalDate
 import java.util.Date
 import java.util.Locale
 
@@ -62,12 +65,15 @@ private class Retoque(val fundo: Bitmap, val cheio: Bitmap)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun TelaPeca(pecaId: Long, pecas: List<Peca>, looks: List<LookComPecas>, aoAbrirLook: (Long) -> Unit, aoVoltar: () -> Unit) {
+fun TelaPeca(pecaId: Long, pecas: List<Peca>, looks: List<LookComPecas>, registros: List<RegistroComPecas>,
+    aoAbrirLook: (Long) -> Unit, aoAbrirDia: (LocalDate) -> Unit, aoVoltar: () -> Unit) {
     val app = LocalContext.current.applicationContext as NadaPraVestirApp
     val dao = app.banco.pecas()
     val peca by remember(pecaId) { dao.peca(pecaId) }.collectAsState(initial = null)
     val escopo = rememberCoroutineScope()
     val looksDaPeca = looks.filter { pecaId in it.pecaIds }
+    val usosDaPeca = registros.usos { pecaId in it.pecaIds }
+    val diasDaPeca = registros.filter { pecaId in it.pecaIds }.map { it.registro.dia }.distinct().size
 
     var form by remember { mutableStateOf<FormPeca?>(null) }
     LaunchedEffect(peca) { if (form == null) peca?.let { form = FormPeca.de(it) } }
@@ -202,8 +208,10 @@ fun TelaPeca(pecaId: Long, pecas: List<Peca>, looks: List<LookComPecas>, aoAbrir
         Text("Adicionada em " + SimpleDateFormat("dd/MM/yyyy", Locale("pt", "BR")).format(Date(p.criadoEm)),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
+        LinhaDeUsos(usosDaPeca, "Ainda não foi usada", aoAbrirDia, preco = p.preco)
+
         if (looksDaPeca.isNotEmpty()) {
-            Cartao("👗 Aparece em " + if (looksDaPeca.size == 1) "1 look" else "${looksDaPeca.size} looks") {
+            CartaoPeca("👗 Aparece em " + if (looksDaPeca.size == 1) "1 look" else "${looksDaPeca.size} looks") {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     looksDaPeca.forEach { l -> CartaoLook(l, pecas, Modifier.width(130.dp)) { aoAbrirLook(l.look.id) } }
                 }
@@ -227,6 +235,7 @@ fun TelaPeca(pecaId: Long, pecas: List<Peca>, looks: List<LookComPecas>, aoAbrir
             text = {
                 Text("A peça e as fotos dela somem do app" +
                     (when (looksDaPeca.size) { 0 -> ""; 1 -> ", e ela sai de 1 look salvo"; else -> ", e ela sai de ${looksDaPeca.size} looks salvos" }) +
+                    (when (diasDaPeca) { 0 -> ""; 1 -> " e de 1 dia do calendário"; else -> " e de $diasDaPeca dias do calendário" }) +
                     ". Não dá para desfazer.")
             },
             confirmButton = {
@@ -242,7 +251,7 @@ fun TelaPeca(pecaId: Long, pecas: List<Peca>, looks: List<LookComPecas>, aoAbrir
 private fun CartoesDetalhes(p: Peca) {
     val simbolos = simbolosDaPeca(p.lavagem)
     if (simbolos.isNotEmpty() || p.cuidados.isNotBlank()) {
-        Cartao("🧼 Cuidados") {
+        CartaoPeca("🧼 Cuidados") {
             ListaCuidados(p.lavagem)
             if (p.cuidados.isNotBlank()) Text(p.cuidados, style = MaterialTheme.typography.bodyMedium)
         }
@@ -257,7 +266,7 @@ private fun CartoesDetalhes(p: Peca) {
         p.origem.takeIf { it.isNotBlank() }?.let { "Origem" to OrigemPeca.nome(it) },
     )
     if (linhas.isNotEmpty() || p.observacoes.isNotBlank()) {
-        Cartao("🛍️ Compra e origem") {
+        CartaoPeca("🛍️ Compra e origem") {
             linhas.forEach { (rotulo, valor) ->
                 Row {
                     Text("$rotulo: ", style = MaterialTheme.typography.titleSmall)
@@ -270,7 +279,7 @@ private fun CartoesDetalhes(p: Peca) {
 }
 
 @Composable
-private fun Cartao(titulo: String, conteudo: @Composable () -> Unit) {
+private fun CartaoPeca(titulo: String, conteudo: @Composable () -> Unit) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Cores.CremeClaro)
             .pesponto(Cores.Tinta.copy(alpha = 0.25f), raio = 16.dp).padding(16.dp),
