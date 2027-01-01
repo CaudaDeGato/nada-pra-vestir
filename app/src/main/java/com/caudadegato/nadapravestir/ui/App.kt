@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.EnterExitState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -17,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
@@ -28,6 +30,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.caudadegato.nadapravestir.NadaPraVestirApp
 import com.caudadegato.nadapravestir.dados.LookComPecas
+import kotlinx.coroutines.flow.first
 import java.io.File
 import java.time.LocalDate
 
@@ -130,7 +133,13 @@ fun App(diaPedido: String? = null, aoAtenderPedido: () -> Unit = {}) {
             }
         }
         composable("configuracoes") {
-            TelaConfiguracoes { nav.popBackStack() }
+            // Vira true quando a animação de abertura termina, e continua true na de fechar.
+            var abriu by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                snapshotFlow { transition.currentState == EnterExitState.Visible }.first { it }
+                abriu = true
+            }
+            TelaConfiguracoes(abriu) { nav.popBackStack() }
         }
         composable("adicionar") {
             TelaAdicionar(adicionar) { nav.popBackStack("inicio", inclusive = false) }
