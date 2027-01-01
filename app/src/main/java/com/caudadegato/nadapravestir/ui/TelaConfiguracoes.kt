@@ -43,15 +43,19 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.IntState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -230,7 +234,7 @@ private fun ListaArrastavel(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TelaConfiguracoes(aoVoltar: () -> Unit) {
+fun TelaConfiguracoes(abriu: Boolean, aoVoltar: () -> Unit) {
     val contexto = LocalContext.current
     val dao = (contexto.applicationContext as NadaPraVestirApp).banco.pecas()
     val escopo = rememberCoroutineScope()
@@ -248,6 +252,20 @@ fun TelaConfiguracoes(aoVoltar: () -> Unit) {
     LaunchedEffect(tagsBanco) { tags = tagsBanco }
     var tagQueBrilha by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(coresBanco) { if (arrasteCores.arrastando == null) cores = agruparFamilias(coresBanco).flatten() }
+
+    // São dezenas de botõezinhos: montar todos de uma vez travava a animação de abertura. Eles esperam ela
+    // terminar e entram aos poucos, alguns por quadro: primeiro as tags, depois as cores.
+    val liberados = remember { mutableIntStateOf(0) }
+    val carregou = tags.isNotEmpty() || cores.isNotEmpty()
+    LaunchedEffect(abriu, carregou) {
+        if (!abriu || !carregou) return@LaunchedEffect
+        // O limite cobre qualquer lista; no fim libera tudo, para os itens novos aparecerem na hora.
+        while (liberados.intValue < tags.size + cores.size * 3) {
+            withFrameNanos { }
+            liberados.intValue += ITENS_POR_QUADRO
+        }
+        liberados.intValue = Int.MAX_VALUE
+    }
 
     BackHandler(onBack = aoVoltar)
 
@@ -330,8 +348,9 @@ fun TelaConfiguracoes(aoVoltar: () -> Unit) {
                 BotaoApagar("Apagar tag", apagandoTags) { apagandoTags = !apagandoTags }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                tags.sortedWith(compareBy(ordemAlfabetica) { it.nome }).forEach { t ->
+                tags.sortedWith(compareBy(ordemAlfabetica) { it.nome }).forEachIndexed { i, t ->
                     key(t.id) {
+                        NaVez(i, liberados) {
                         ChipEditavel(
                             texto = t.nome, hex = null, apagando = apagandoTags,
                             modifier = Modifier.brilhar(t.nome == tagQueBrilha),
@@ -341,6 +360,7 @@ fun TelaConfiguracoes(aoVoltar: () -> Unit) {
                                 if (usos == 0) escopo.launch { dao.apagarTag(t) } else pedido = Pedido.ApagarTag(t, usos)
                             },
                         )
+                        }
                     }
                 }
             }
@@ -373,19 +393,23 @@ fun TelaConfiguracoes(aoVoltar: () -> Unit) {
                 val itens = agruparFamilias(cores.mapIndexed { i, o -> o.copy(ordem = i) }).flatMap { fam ->
                     listOf<Any>(fam) + fam + (if (fam.size < MAX_TONS && !apagandoCores) listOf<Any>("+" + fam.first().familia) else emptyList())
                 }
-                itens.forEach { item ->
+                itens.forEachIndexed { i, item ->
+                    val vez = tags.size + i
                     when (item) {
                         is List<*> -> {
                             @Suppress("UNCHECKED_CAST") val fam = item as List<Opcao>
                             val chave = "F" + fam.first().familia
                             key(chave) {
-                                CabecalhoFamilia(fam.first().nome, fam.size,
-                                    Modifier.fillMaxWidth().padding(top = 6.dp).itemArrastavel(arrasteCores, chave))
+                                NaVez(vez, liberados) {
+                                    CabecalhoFamilia(fam.first().nome, fam.size,
+                                        Modifier.fillMaxWidth().padding(top = 6.dp).itemArrastavel(arrasteCores, chave))
+                                }
                             }
                         }
                         is Opcao -> {
                             val chave = "c${item.id}"
                             key(chave) {
+                                NaVez(vez, liberados) {
                                 ChipEditavel(
                                     texto = item.nome, hex = item.hex, apagando = apagandoCores,
                                     modifier = Modifier.itemArrastavel(arrasteCores, chave),
@@ -396,9 +420,10 @@ fun TelaConfiguracoes(aoVoltar: () -> Unit) {
                                         else pedido = Pedido.ApagarCor(item, item.nome, usos)
                                     },
                                 )
+                                }
                             }
                         }
-                        is String -> key(item) { ChipPicotado("+") { pedido = Pedido.NovaCor(item.drop(1)) } }
+                        is String -> key(item) { NaVez(vez, liberados) { ChipPicotado("+") { pedido = Pedido.NovaCor(item.drop(1)) } } }
                     }
                 }
             }
@@ -534,6 +559,16 @@ private fun CabecalhoFamilia(nome: String, qtd: Int, modifier: Modifier) {
         Text(nome, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
         Text("$qtd/$MAX_TONS", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+/** Quantos botõezinhos entram por quadro depois que a tela abre. */
+private const val ITENS_POR_QUADRO = 4
+
+/** Mostra o [conteudo] quando chega a vez dele. Só quem muda de estado é remontado, não a lista toda. */
+@Composable
+private fun NaVez(posicao: Int, liberados: IntState, conteudo: @Composable () -> Unit) {
+    val chegou by remember(posicao, liberados) { derivedStateOf { liberados.intValue > posicao } }
+    if (chegou) conteudo()
 }
 
 /** Botão liga/desliga do modo apagar. */
