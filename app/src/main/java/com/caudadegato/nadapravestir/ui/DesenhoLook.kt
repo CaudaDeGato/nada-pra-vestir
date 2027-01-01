@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.caudadegato.nadapravestir.dados.Fileira
 import com.caudadegato.nadapravestir.dados.Peca
@@ -87,6 +88,7 @@ fun DesenhoLook(
     ladoMax: Int = 360,
     queda: Int = 0,
     travadas: Set<Long> = emptySet(),
+    folga: Dp = 4.dp,
     aoTocar: ((Peca) -> Unit)? = null,
 ) {
     BoxWithConstraints(modifier.aspectRatio(PROPORCAO_LOOK)) {
@@ -115,7 +117,7 @@ fun DesenhoLook(
                             else Modifier
                         )
                         .then(if (aoTocar != null) Modifier.clickable { aoTocar(p) } else Modifier)
-                        .padding(4.dp),
+                        .padding(folga),
                 ) {
                     FotoPeca(p.id, TipoImagem.RECORTE, ladoMax, Modifier.fillMaxSize())
                     if (p.id in travadas) {

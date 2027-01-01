@@ -63,6 +63,7 @@ import com.caudadegato.nadapravestir.dados.Peca
 import com.caudadegato.nadapravestir.dados.StatusPeca
 import com.caudadegato.nadapravestir.dados.TipoImagem
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import kotlin.math.absoluteValue
 
 /** Aba Looks: Montar | Meus looks | Colagens. */
@@ -71,14 +72,18 @@ fun TelaLooks(
     vm: MontarViewModel,
     pecas: List<Peca>,
     looks: List<LookComPecas>,
+    hoje: LocalDate,
     aoTestarSorte: () -> Unit,
+    aoVestir: (dia: LocalDate, pecas: Set<Long>) -> Unit,
     aoAbrirLook: (Long) -> Unit,
     aoAbrirPeca: (Long) -> Unit,
 ) {
     var escolherFileiras by remember { mutableStateOf(false) }
+    var perguntarDia by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp).height(48.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Looks", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            if (vm.subAba == 0 && vm.montadas(pecas).isNotEmpty()) TextButton({ perguntarDia = true }) { Text("📅 Vestir") }
             if (vm.subAba == 0) TextButton({ escolherFileiras = true }) { Text("⚙️ Fileiras") }
         }
         FlowRow(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -93,6 +98,12 @@ fun TelaLooks(
         }
     }
     if (escolherFileiras) DialogoFileiras(vm, pecas) { escolherFileiras = false }
+    if (perguntarDia) {
+        DialogoQuando(hoje, "Vestir esse look", aoFechar = { perguntarDia = false }) {
+            perguntarDia = false
+            aoVestir(it, vm.idsParaSalvar(pecas))
+        }
+    }
 }
 
 @Composable
@@ -126,25 +137,7 @@ private fun Montar(
                 TextButton({ vm.pararDeEditar() }) { Text("Parar") }
             }
         }
-        if (vm.visiveis.isEmpty()) {
-            TelaVazia("⚙️", "Nenhuma fileira ligada", "Toque em \"Fileiras\" ali em cima e escolha o que mostrar.", Modifier.weight(1f))
-        } else {
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                // As fileiras dividem a tela; se forem muitas, ficam num tamanho mínimo e a tela rola.
-                val total = vm.visiveis.sumOf { it.altura.toDouble() }.toFloat()
-                val espaco = maxHeight - 12.dp - 6.dp * (vm.visiveis.size - 1)
-                Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    vm.visiveis.forEach { f ->
-                        key(f) {
-                            FileiraDePecas(f, vm, vm.daFileira(f, pecas), maxOf(espaco * (f.altura / total), 104.dp), aoAbrirPeca)
-                        }
-                    }
-                }
-            }
-        }
+        FileirasParaMontar(vm, pecas, aoAbrirPeca, Modifier.weight(1f))
         Row(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -164,6 +157,30 @@ private fun Montar(
             salvando = false
             vm.salvar(nome, pecas, comoNovo) {
                 Toast.makeText(contexto, "\"$nome\" salvo em Meus looks 🧵", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+}
+
+/** As fileiras de peças, uma embaixo da outra. */
+@Composable
+fun FileirasParaMontar(vm: MontarViewModel, pecas: List<Peca>, aoAbrirPeca: (Long) -> Unit, modifier: Modifier = Modifier) {
+    if (vm.visiveis.isEmpty()) {
+        TelaVazia("⚙️", "Nenhuma fileira ligada", "Toque em \"Fileiras\" ali em cima e escolha o que mostrar.", modifier)
+    } else {
+        BoxWithConstraints(modifier.fillMaxWidth()) {
+            // As fileiras dividem a tela; se forem muitas, ficam num tamanho mínimo e a tela rola.
+            val total = vm.visiveis.sumOf { it.altura.toDouble() }.toFloat()
+            val espaco = maxHeight - 12.dp - 6.dp * (vm.visiveis.size - 1)
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                vm.visiveis.forEach { f ->
+                    key(f) {
+                        FileiraDePecas(f, vm, vm.daFileira(f, pecas), maxOf(espaco * (f.altura / total), 104.dp), aoAbrirPeca)
+                    }
+                }
             }
         }
     }
@@ -260,7 +277,7 @@ fun seloDaPeca(p: Peca): String? = when {
 }
 
 @Composable
-private fun DialogoFileiras(vm: MontarViewModel, pecas: List<Peca>, aoFechar: () -> Unit) {
+fun DialogoFileiras(vm: MontarViewModel, pecas: List<Peca>, aoFechar: () -> Unit) {
     AlertDialog(
         onDismissRequest = aoFechar,
         title = { Text("Quais fileiras mostrar?") },
@@ -278,7 +295,7 @@ private fun DialogoFileiras(vm: MontarViewModel, pecas: List<Peca>, aoFechar: ()
 
 /** [nomeAtual] = nome do look em edição, ou null se for novo. Nome vazio vira [sugestao]. */
 @Composable
-private fun DialogoSalvarLook(
+fun DialogoSalvarLook(
     nomeAtual: String?,
     sugestao: String,
     igualA: String?,
@@ -312,7 +329,7 @@ private fun DialogoSalvarLook(
 }
 
 @Composable
-private fun MeusLooks(pecas: List<Peca>, looks: List<LookComPecas>, aoAbrirLook: (Long) -> Unit, modifier: Modifier) {
+fun MeusLooks(pecas: List<Peca>, looks: List<LookComPecas>, aoAbrirLook: (Long) -> Unit, modifier: Modifier) {
     if (looks.isEmpty()) {
         TelaVazia("🧥", "Nenhum look salvo", "Monte um na aba Montar ou deixe a sorte decidir por você.", modifier)
         return

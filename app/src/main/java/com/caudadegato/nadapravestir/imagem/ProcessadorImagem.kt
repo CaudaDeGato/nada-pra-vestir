@@ -27,13 +27,13 @@ object ProcessadorImagem {
         )
     }
 
-    /** Abre a foto já reduzida (lado maior até 1600 px) e na posição certa. */
-    suspend fun carregar(context: Context, uri: Uri): Bitmap = withContext(Dispatchers.IO) {
+    /** Abre a foto já reduzida (lado maior até [ladoMax] px) e na posição certa. */
+    suspend fun carregar(context: Context, uri: Uri, ladoMax: Int = LADO_MAXIMO): Bitmap = withContext(Dispatchers.IO) {
         val cr = context.contentResolver
         val limites = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         cr.openInputStream(uri).use { BitmapFactory.decodeStream(it, null, limites) }
         var amostra = 1
-        while (max(limites.outWidth, limites.outHeight) / (amostra * 2) >= LADO_MAXIMO) amostra *= 2
+        while (max(limites.outWidth, limites.outHeight) / (amostra * 2) >= ladoMax) amostra *= 2
         val opcoes = BitmapFactory.Options().apply {
             inSampleSize = amostra
             inPreferredConfig = Bitmap.Config.ARGB_8888
@@ -49,8 +49,8 @@ object ProcessadorImagem {
             bmp = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
         }
         val maior = max(bmp.width, bmp.height)
-        if (maior > LADO_MAXIMO) {
-            val f = LADO_MAXIMO.toFloat() / maior
+        if (maior > ladoMax) {
+            val f = ladoMax.toFloat() / maior
             bmp = Bitmap.createScaledBitmap(bmp, (bmp.width * f).toInt(), (bmp.height * f).toInt(), true)
         }
         bmp

@@ -24,7 +24,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,10 +39,12 @@ import com.caudadegato.nadapravestir.dados.Fileira
 import com.caudadegato.nadapravestir.dados.Peca
 import com.caudadegato.nadapravestir.dados.TipoOpcao
 import com.caudadegato.nadapravestir.dados.agruparFamilias
+import java.time.LocalDate
 
 /** "Testar a sorte": as peças caem no lugar; tocar numa peça trava ela para o próximo sorteio. */
 @Composable
-fun TelaSorte(vm: MontarViewModel, pecas: List<Peca>, aoVoltar: () -> Unit) {
+fun TelaSorte(vm: MontarViewModel, pecas: List<Peca>, hoje: LocalDate, aoVestir: (dia: LocalDate, pecas: Set<Long>) -> Unit, aoVoltar: () -> Unit) {
+    var perguntarDia by remember { mutableStateOf(false) }
     val doLook = vm.sorteadas.values.filterNotNull().mapNotNull { id -> pecas.firstOrNull { it.id == id } }
         .sortedBy { Fileira.da(it.categoria).ordinal }
     val travadas = vm.travadasSorte.mapNotNull { vm.sorteadas[it] }.toSet()
@@ -84,10 +88,14 @@ fun TelaSorte(vm: MontarViewModel, pecas: List<Peca>, aoVoltar: () -> Unit) {
             BotaoRetalho("🍀 De novo", Modifier.weight(1f), cor = Cores.Lilas) { vm.sortear(pecas) }
             BotaoRetalho("Vou Assim Mesmo!", Modifier.weight(1.35f), cor = Cores.Coral, habilitado = doLook.isNotEmpty(),
                 forma = CutCornerShape(topEnd = 14.dp, bottomStart = 4.dp, topStart = 4.dp, bottomEnd = 4.dp)) {
-                vm.aceitarSorte()
-                aoVoltar()
+                perguntarDia = true
             }
         }
+    }
+    if (perguntarDia) {
+        DialogoQuando(hoje, "Vou Assim Mesmo! 😒", aoFechar = { perguntarDia = false },
+            aoFileiras = { perguntarDia = false; vm.aceitarSorte(); aoVoltar() },
+        ) { perguntarDia = false; aoVestir(it, vm.idsSorteados(pecas)) }
     }
 }
 

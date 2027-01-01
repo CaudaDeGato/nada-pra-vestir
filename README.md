@@ -17,7 +17,9 @@ Cada envio de código gera um APK novo automaticamente (aba **Actions** do GitHu
 - Tabela `pecas`: os dados de cada peça.
 - Tabela `imagens`: duas fotos WebP por peça (`recorte` sem fundo e `fundo` com o fundo original), guardadas como BLOB junto com o nome de arquivo (`nomeArquivo`).
 - Tabelas `looks` e `look_pecas`: os looks salvos e quais peças cada um usa.
-- **Mais → Exportar tudo** gera um ZIP com `imagens/*.webp`, `pecas.json`, `pecas.csv`, `looks.json`, `looks.csv`, uma cópia do banco e um LEIA-ME.
+- Tabelas `registros` e `registro_pecas`: o que foi usado ou planejado em cada dia do calendário.
+- Tabela `selfies`: de que dia é cada selfie. As fotos originais ficam fora do banco, em `files/selfies/`.
+- **Mais → Exportar tudo** gera um ZIP com `imagens/*.webp`, `selfies/`, `pecas.json`, `pecas.csv`, `looks.json`, `looks.csv`, `calendario.json`, `calendario.csv`, uma cópia do banco e um LEIA-ME.
 
 ### Extrair as fotos direto do banco (emergência)
 

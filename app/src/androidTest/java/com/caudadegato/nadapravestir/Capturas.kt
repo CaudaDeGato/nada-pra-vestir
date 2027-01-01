@@ -5,6 +5,8 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import com.caudadegato.nadapravestir.dados.Peca
+import com.caudadegato.nadapravestir.dados.Registro
+import com.caudadegato.nadapravestir.dados.Situacao
 import com.caudadegato.nadapravestir.imagem.ProcessadorImagem
 import kotlinx.coroutines.runBlocking
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -12,6 +14,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -22,6 +25,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.time.LocalDate
 
 /**
  * Roteiro do "celular virtual" (GitHub Actions): abre telas, faz gestos e salva prints.
@@ -144,5 +148,46 @@ class Capturas {
         regra.waitForIdle()
         Thread.sleep(500)
         salvar("23-look")
+    }
+
+    /** Aba Calendário: mês, semana, responder "Usou?" e pôr um look montado na hora. */
+    @Test
+    fun abaCalendario() {
+        criarPecasDeExemplo()
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as NadaPraVestirApp
+        val hoje = LocalDate.now()
+        runBlocking {
+            val dao = app.banco.calendario()
+            val p = app.banco.pecas().todasAgora().associate { it.nome to it.id }
+            fun ids(vararg nomes: String) = nomes.map { p.getValue(it) }.toSet()
+            dao.salvar(Registro(dia = hoje.minusDays(2).toString(), situacao = Situacao.USADO), ids("Vestido floral", "Tênis", "Bolsa"))
+            dao.salvar(Registro(dia = hoje.minusDays(1).toString(), situacao = Situacao.PLANEJADO), ids("Camiseta branca", "Calça jeans", "Jaqueta"))
+            dao.salvar(Registro(dia = hoje.plusDays(1).toString(), situacao = Situacao.PLANEJADO), ids("Camisa xadrez", "Saia midi"))
+        }
+        regra.onAllNodesWithText("Calendário").onFirst().performClick()
+        regra.waitForIdle()
+        Thread.sleep(1000)
+        salvar("30-calendario-mes")
+        regra.onNodeWithText("Semana").performClick()
+        regra.waitForIdle()
+        Thread.sleep(500)
+        salvar("31-calendario-semana")
+        regra.onNodeWithText("Responder").performClick()
+        regra.waitForIdle()
+        Thread.sleep(500)
+        salvar("32-calendario-usou")
+        regra.onNodeWithText("Usei!").performClick()
+        regra.onNodeWithContentDescription("Próximo dia").performClick()
+        regra.waitForIdle()
+        salvar("33-calendario-dia-vazio")
+        regra.onNodeWithText("Registrar look").performClick()
+        regra.onNodeWithText("Montar na hora").performClick()
+        regra.waitForIdle()
+        Thread.sleep(500)
+        salvar("34-calendario-montar-na-hora")
+        regra.onNodeWithText("Foi esse!").performClick()
+        regra.waitUntil(5000) { regra.onAllNodesWithText("Usado").fetchSemanticsNodes().isNotEmpty() }
+        Thread.sleep(500)
+        salvar("35-calendario-dia-com-look")
     }
 }

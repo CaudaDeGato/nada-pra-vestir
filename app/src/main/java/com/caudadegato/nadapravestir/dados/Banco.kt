@@ -289,10 +289,12 @@ abstract class PecaDao {
     }
 }
 
-@Database(entities = [Peca::class, Imagem::class, Opcao::class, Look::class, LookPeca::class], version = 7, exportSchema = false)
+@Database(entities = [Peca::class, Imagem::class, Opcao::class, Look::class, LookPeca::class,
+    Registro::class, RegistroPeca::class, Selfie::class], version = 8, exportSchema = false)
 abstract class BancoDeDados : RoomDatabase() {
     abstract fun pecas(): PecaDao
     abstract fun looks(): LookDao
+    abstract fun calendario(): CalendarioDao
 
     companion object {
         const val NOME_ARQUIVO = "nada_pra_vestir.db"
@@ -396,9 +398,29 @@ abstract class BancoDeDados : RoomDatabase() {
             }
         }
 
+        /** v7 -> v8: calendário (looks por dia e selfies). */
+        private val MIGRACAO_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `registros` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `dia` TEXT NOT NULL, " +
+                    "`situacao` TEXT NOT NULL, `lookId` INTEGER, `nome` TEXT NOT NULL DEFAULT '', `criadoEm` INTEGER NOT NULL, " +
+                    "FOREIGN KEY(`lookId`) REFERENCES `looks`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_registros_dia` ON `registros` (`dia`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_registros_lookId` ON `registros` (`lookId`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `registro_pecas` (`registroId` INTEGER NOT NULL, `pecaId` INTEGER NOT NULL, PRIMARY KEY(`registroId`, `pecaId`), " +
+                    "FOREIGN KEY(`registroId`) REFERENCES `registros`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE, " +
+                    "FOREIGN KEY(`pecaId`) REFERENCES `pecas`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_registro_pecas_pecaId` ON `registro_pecas` (`pecaId`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `selfies` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `dia` TEXT NOT NULL, " +
+                    "`registroId` INTEGER, `nomeArquivo` TEXT NOT NULL, `criadoEm` INTEGER NOT NULL, " +
+                    "FOREIGN KEY(`registroId`) REFERENCES `registros`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_selfies_dia` ON `selfies` (`dia`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_selfies_registroId` ON `selfies` (`registroId`)")
+            }
+        }
+
         fun abrir(context: Context): BancoDeDados =
             Room.databaseBuilder(context, BancoDeDados::class.java, NOME_ARQUIVO)
-                .addMigrations(MIGRACAO_1_2, MIGRACAO_2_3, MIGRACAO_3_4, MIGRACAO_4_5, MIGRACAO_5_6, MIGRACAO_6_7)
+                .addMigrations(MIGRACAO_1_2, MIGRACAO_2_3, MIGRACAO_3_4, MIGRACAO_4_5, MIGRACAO_5_6, MIGRACAO_6_7, MIGRACAO_7_8)
                 .addCallback(object : RoomDatabase.Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         inserirTagsPadrao(db)
