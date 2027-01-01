@@ -140,6 +140,7 @@ class Capturas {
         Thread.sleep(1000)
         salvar("21-testar-a-sorte")
         regra.onNodeWithText("Vou Assim Mesmo!").performClick()
+        regra.onNodeWithText("Só levar às fileiras").performClick()
         regra.onNodeWithText("Meus looks (1)").performClick()
         regra.waitForIdle()
         Thread.sleep(500)
