@@ -68,6 +68,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.caudadegato.nadapravestir.NadaPraVestirApp
+import com.caudadegato.nadapravestir.dados.DE_TUDO
 import com.caudadegato.nadapravestir.dados.Opcao
 import com.caudadegato.nadapravestir.dados.TipoOpcao
 import com.caudadegato.nadapravestir.dados.agruparFamilias
@@ -78,6 +79,8 @@ private sealed interface Pedido {
     data class EditarTag(val tag: Opcao) : Pedido
     data class ApagarTag(val tag: Opcao, val usos: Int) : Pedido
     data object NovaTag : Pedido
+    /** [cor] null = cor que só existe nas peças (já saiu da lista). */
+    data class ApagarCor(val cor: Opcao?, val nome: String, val usos: Int) : Pedido
     data class EditarCor(val cor: Opcao) : Pedido
     /** familia = código da família, ou "" para uma família nova */
     data class NovaCor(val familia: String) : Pedido
@@ -248,6 +251,14 @@ fun TelaConfiguracoes(aoVoltar: () -> Unit) {
 
     BackHandler(onBack = aoVoltar)
 
+    fun usosDaCor(nome: String) = pecas.count { p -> coresDaPeca(p).any { it.nome == nome } }
+
+    // Cores que saíram da lista (apagadas antes, ou por "Restaurar cores") mas continuam em alguma peça.
+    val coresSoNasPecas = if (coresBanco.isEmpty()) emptyList() else {
+        val naLista = coresBanco.map { it.nome }.toSet() + DE_TUDO.nome
+        pecas.flatMap { coresDaPeca(it) }.distinctBy { it.nome }.filter { it.nome !in naLista }
+    }
+
     fun salvarOrdemCores() = escopo.launch { dao.atualizarOpcoes(cores.mapIndexed { i, o -> o.copy(ordem = i) }) }
 
 
@@ -335,7 +346,7 @@ fun TelaConfiguracoes(aoVoltar: () -> Unit) {
 
         // ---------- CORES ----------
         Cartao("🌈 Cores") {
-            Text(if (apagandoCores) "Toque no ✕ para apagar a cor. As peças que já usam continuam com ela."
+            Text(if (apagandoCores) "Toque no ✕ para apagar a cor. Ela sai também das peças."
                 else "Segure e arraste uma cor para mudar a ordem ou levar para outra família. Segure o nome da família para mudar a família de lugar. Toque numa cor para editar.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -377,7 +388,11 @@ fun TelaConfiguracoes(aoVoltar: () -> Unit) {
                                     texto = item.nome, hex = item.hex, apagando = apagandoCores,
                                     modifier = Modifier.itemArrastavel(arrasteCores, chave),
                                     aoTocar = { pedido = Pedido.EditarCor(item) },
-                                    aoApagar = { escopo.launch { dao.apagarOpcao(item) } },
+                                    aoApagar = {
+                                        val usos = usosDaCor(item.nome)
+                                        if (usos == 0) escopo.launch { dao.apagarCor(item) }
+                                        else pedido = Pedido.ApagarCor(item, item.nome, usos)
+                                    },
                                 )
                             }
                         }
@@ -385,6 +400,19 @@ fun TelaConfiguracoes(aoVoltar: () -> Unit) {
                     }
                 }
             }
+            }
+            if (coresSoNasPecas.isNotEmpty()) {
+                Text("Fora da lista, mas ainda em peças", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 6.dp))
+                Text("Toque numa delas para tirar das peças.", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    coresSoNasPecas.forEach { c ->
+                        key(c.nome) {
+                            ChipEditavel(c.nome, c.hex, apagando = true, Modifier, aoTocar = {},
+                                aoApagar = { pedido = Pedido.ApagarCor(null, c.nome, usosDaCor(c.nome)) })
+                        }
+                    }
+                }
             }
             BotaoRetalho("Restaurar cores", Modifier.fillMaxWidth().padding(top = 8.dp), cor = Cores.Coral) {
                 pedido = Pedido.RestaurarCores
@@ -413,6 +441,19 @@ fun TelaConfiguracoes(aoVoltar: () -> Unit) {
             title = { Text("Apagar \"${p.tag.nome}\"?") },
             text = { Text("Essa tag está em ${p.usos} peça(s) e sai delas também.") },
             confirmButton = { TextButton({ pedido = null; escopo.launch { dao.apagarTag(p.tag) } }) { Text("Apagar") } },
+            dismissButton = { TextButton({ pedido = null }) { Text("Cancelar") } },
+        )
+
+        is Pedido.ApagarCor -> AlertDialog(
+            onDismissRequest = { pedido = null },
+            title = { Text("Apagar \"${p.nome}\"?") },
+            text = { Text("Essa cor está em ${p.usos} peça(s) e sai delas também.") },
+            confirmButton = {
+                TextButton({
+                    pedido = null
+                    escopo.launch { if (p.cor != null) dao.apagarCor(p.cor) else dao.trocarCorNasPecas(p.nome, null) }
+                }) { Text("Apagar") }
+            },
             dismissButton = { TextButton({ pedido = null }) { Text("Cancelar") } },
         )
 
@@ -454,8 +495,7 @@ fun TelaConfiguracoes(aoVoltar: () -> Unit) {
                 if (f >= 0) lista[f].add(nova) else lista.add(mutableListOf(nova))
                 val ordenada = lista.flatten().mapIndexed { i, o -> o.copy(ordem = i) }
                 escopo.launch {
-                    dao.atualizarOpcoes(ordenada.filter { it.id != 0L })
-                    dao.inserirOpcao(ordenada.first { it.id == 0L })
+                    dao.criarCor(ordenada.first { it.id == 0L }, outras = ordenada.filter { it.id != 0L })
                 }
             }
         }

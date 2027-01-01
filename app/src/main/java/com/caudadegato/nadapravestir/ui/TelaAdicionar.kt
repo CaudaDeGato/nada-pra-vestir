@@ -45,6 +45,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.caudadegato.nadapravestir.NadaPraVestirApp
+import com.caudadegato.nadapravestir.dados.CorNomeada
+import com.caudadegato.nadapravestir.dados.TipoOpcao
+import com.caudadegato.nadapravestir.dados.coresParaSugerir
 import com.caudadegato.nadapravestir.imagem.ProcessadorImagem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -114,8 +117,10 @@ class AdicionarViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val recorte = withContext(Dispatchers.Default) { ProcessadorImagem.cortarBordasVazias(cheio)!! }
-        val cor = withContext(Dispatchers.Default) { ProcessadorImagem.sugerirCor(recorte) }
-        form = form.copy(cores = listOf(cor))
+        // Só sugere cor que ainda está na lista (uma cor apagada não pode voltar sozinha).
+        val naLista = banco.pecas().opcoesAgora(TipoOpcao.COR).map { CorNomeada(it.nome, it.hex) }
+        val cor = withContext(Dispatchers.Default) { ProcessadorImagem.sugerirCor(recorte, coresParaSugerir(naLista)) }
+        form = form.copy(cores = listOfNotNull(cor))
         estado = EstadoFoto.Pronta(foto, cheio, recorte, null)
     }
 
@@ -247,7 +252,7 @@ fun TelaAdicionar(vm: AdicionarViewModel = viewModel(), aoTerminar: () -> Unit) 
                     BotaoRetalho("✂️ Tentar recortar de novo", Modifier.fillMaxWidth(), cor = Cores.VerdeAgua) { vm.tentarDeNovo() }
                 }
 
-                FormularioPeca(vm.form, { vm.form = it }, basicoAberto = true, etiqueta = { CampoEtiqueta(vm.etiqueta) { vm.etiqueta = it } })
+                FormularioPeca(vm.form, { vm.form = it }, basicoAberto = true, marcarCorNova = true, etiqueta = { CampoEtiqueta(vm.etiqueta) { vm.etiqueta = it } })
 
                 val ultima = vm.indice + 1 >= vm.total
                 BotaoRetalho(

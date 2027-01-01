@@ -54,6 +54,7 @@ import com.caudadegato.nadapravestir.dados.CATEGORIAS
 import com.caudadegato.nadapravestir.dados.CorNomeada
 import com.caudadegato.nadapravestir.dados.DE_TUDO
 import com.caudadegato.nadapravestir.dados.agruparFamilias
+import com.caudadegato.nadapravestir.dados.listaDeCores
 import com.caudadegato.nadapravestir.dados.FamiliaCor
 import com.caudadegato.nadapravestir.dados.Opcao
 import com.caudadegato.nadapravestir.dados.OrigemPeca
@@ -106,11 +107,7 @@ data class FormPeca(
     }
 }
 
-fun coresDaPeca(p: Peca): List<CorNomeada> {
-    val nomes = p.cor.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-    val hexes = p.corHex.split(",").map { it.trim() }
-    return nomes.mapIndexed { i, n -> CorNomeada(n, hexes.getOrElse(i) { "#888888" }) }
-}
+fun coresDaPeca(p: Peca): List<CorNomeada> = p.listaDeCores()
 
 fun corDeHex(hex: String): Color = runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrDefault(Color.Gray)
 
@@ -131,6 +128,8 @@ fun FormularioPeca(
     modifier: Modifier = Modifier,
     /** Categoria, cores e tags começam abertas (peça nova) ou fechadas (edição). */
     basicoAberto: Boolean = false,
+    /** Cor criada aqui já entra na peça? Numa peça salva não: ela só vai para a lista, e quem escolhe é o toque. */
+    marcarCorNova: Boolean = false,
     /** Campo da foto da etiqueta (fica dentro de "Cuidados"). */
     etiqueta: (@Composable () -> Unit)? = null,
 ) {
@@ -142,6 +141,7 @@ fun FormularioPeca(
     var novaCor by remember { mutableStateOf<String?>(null) }
     var novaTag by remember { mutableStateOf(false) }
     var tagQueBrilha by remember { mutableStateOf<String?>(null) }
+    var corQueBrilha by remember { mutableStateOf<String?>(null) }
 
     // O menu de tons fica aberto numa janelinha separada; ler sempre o formulário mais recente
     // evita que uma cor marcada "suma" ao marcar outra em seguida.
@@ -176,8 +176,11 @@ fun FormularioPeca(
                 agruparFamilias(coresProprias).forEach { linhas ->
                     val fam = FamiliaCor(linhas.first().nome, linhas.map { CorNomeada(it.nome, it.hex) })
                     val codigo = linhas.first().familia
-                    ChipFamilia(fam, form.cores, ::alternarCor,
-                        aoAdicionarTom = if (fam.tons.size < MAX_TONS) ({ novaCor = codigo }) else null)
+                    key(codigo) {
+                        ChipFamilia(fam, form.cores, ::alternarCor,
+                            modifier = Modifier.brilhar(fam.tons.any { it.nome == corQueBrilha }),
+                            aoAdicionarTom = if (fam.tons.size < MAX_TONS) ({ novaCor = codigo }) else null)
+                    }
                 }
                 Chip(DE_TUDO.nome, form.cores.any { it.nome == DE_TUDO.nome }, { Bolinha(DE_TUDO.hex) }) { alternarCor(DE_TUDO) }
                 // Cores que a peça já tem mas não estão em nenhuma lista (ex.: cor apagada)
@@ -250,8 +253,16 @@ fun FormularioPeca(
             novaCor = null
             val ordem = (coresProprias.maxOfOrNull { it.ordem } ?: 0) + 1
             val codigo = familia.ifEmpty { novoCodigoFamilia() }
-            escopo.launch { dao.inserirOpcao(Opcao(tipo = TipoOpcao.COR, nome = nome, hex = hex, familia = codigo, ordem = ordem)) }
-            if (formAtual.cores.none { it.nome == nome }) alternarCor(CorNomeada(nome, hex))
+            escopo.launch { dao.criarCor(Opcao(tipo = TipoOpcao.COR, nome = nome, hex = hex, familia = codigo, ordem = ordem)) }
+            // Se a peça tinha uma cor apagada com esse mesmo nome, a antiga sai.
+            val semAntiga = formAtual.cores.filterNot { it.nome.equals(nome, ignoreCase = true) }
+            val marcar = marcarCorNova && semAntiga.size < MAX_CORES
+            if (marcar) aoMudar(formAtual.copy(cores = semAntiga + CorNomeada(nome, hex)))
+            else {
+                if (semAntiga.size != formAtual.cores.size) aoMudar(formAtual.copy(cores = semAntiga))
+                Toast.makeText(contexto, "Cor criada! Toque nela se quiser usar nesta peça", Toast.LENGTH_SHORT).show()
+            }
+            corQueBrilha = nome
         }
     }
     if (novaTag) {
@@ -312,13 +323,14 @@ private fun ChipFamilia(
     fam: FamiliaCor,
     selecionadas: List<CorNomeada>,
     alternar: (CorNomeada) -> Unit,
+    modifier: Modifier = Modifier,
     aoAdicionarTom: (() -> Unit)? = null,
 ) {
     val marcadasAqui = fam.tons.filter { t -> selecionadas.any { it.nome == t.nome } }
     val marcado = marcadasAqui.isNotEmpty()
     var menu by remember { mutableStateOf(false) }
     val temMenu = fam.tons.size > 1 || aoAdicionarTom != null
-    Box {
+    Box(modifier) {
         Row(
             Modifier
                 .height(34.dp)

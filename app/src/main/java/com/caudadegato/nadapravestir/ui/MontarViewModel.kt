@@ -150,6 +150,10 @@ class MontarViewModel(app: Application) : AndroidViewModel(app) {
     fun abrirSorte(pecas: List<Peca>) {
         travadasSorte = travadas
         sorteadas = escolhas
+        // Filtro por cor ou tag que foi apagada não serve mais (e nem apareceria na tela para desmarcar).
+        val ativas = pecas.filter { !it.arquivada }
+        if (ativas.none { p -> coresDaPeca(p).any { it.nome in filtro.cores } }) filtro = filtro.copy(cores = emptySet())
+        if (ativas.none { p -> tagsDaPeca(p).any { it in filtro.tags } }) filtro = filtro.copy(tags = emptySet())
         sortear(pecas)
     }
 
