@@ -78,6 +78,9 @@ fun TelaMais(aoAbrirConfiguracoes: () -> Unit) {
                 val data = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
                 escolherDestino.launch("nada-pra-vestir-$data.zip")
             }
+            Text("\"Importar dados\" lê esse ZIP e põe tudo de volta: peças, fotos, looks, calendário, selfies e configurações.",
+                style = MaterialTheme.typography.bodyMedium)
+            BotaoImportar(habilitado = !exportando)
             Text("Backup automático no Google Drive: chega numa próxima versão.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

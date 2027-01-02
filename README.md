@@ -5,11 +5,11 @@ App Android pessoal de guarda-roupa e styling (Kotlin + Jetpack Compose + Room/S
 ## Como instalar no celular
 
 1. No celular, abra o Chrome e entre em **github.com/caudadegato/nada-pra-vestir/releases**.
-2. Em **"Versão de teste"**, toque em **nada-pra-vestir.apk** para baixar.
+2. Em **"Versão de teste"**, toque no arquivo **nada-pra-vestir-(versão).apk** para baixar.
 3. Abra o arquivo baixado. Se o Android avisar sobre "fontes desconhecidas", toque em **Configurações** e ative **Permitir desta fonte** para o Chrome; volte e toque em **Instalar**.
 4. Para atualizar, repita os passos: o app novo instala por cima, sem perder as peças.
 
-Cada envio de código gera um APK novo automaticamente (aba **Actions** do GitHub).
+Cada envio de código gera um APK novo automaticamente (aba **Actions** do GitHub); o que entra no `main` vai para a página de Releases.
 
 ## Onde ficam os dados
 
@@ -19,7 +19,8 @@ Cada envio de código gera um APK novo automaticamente (aba **Actions** do GitHu
 - Tabelas `looks` e `look_pecas`: os looks salvos e quais peças cada um usa.
 - Tabelas `registros` e `registro_pecas`: o que foi usado ou planejado em cada dia do calendário.
 - Tabela `selfies`: de que dia é cada selfie. As fotos originais ficam fora do banco, em `files/selfies/`.
-- **Mais → Exportar tudo** gera um ZIP com `imagens/*.webp`, `selfies/`, `pecas.json`, `pecas.csv`, `looks.json`, `looks.csv`, `calendario.json`, `calendario.csv`, uma cópia do banco e um LEIA-ME.
+- **Mais → Exportar tudo** gera um ZIP com `imagens/*.webp`, `selfies/`, `pecas.json`, `pecas.csv`, `looks.json`, `looks.csv`, `calendario.json`, `calendario.csv`, `configuracoes.json`, uma cópia do banco e um LEIA-ME.
+- **Mais → Importar dados** lê esse ZIP e troca tudo o que está no app pelo que está nele.
 
 ### Extrair as fotos direto do banco (emergência)
 
