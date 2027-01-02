@@ -64,9 +64,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete app-antigo --yes --cleanup-tag || true
-          gh release create app-antigo "$APK" \
+          gh release delete teste --yes --cleanup-tag || true
+          gh release create teste "$APK" \
             --prerelease \
             --target "$GITHUB_SHA" \
-            --title "App antigo $VERSAO (só para exportar os dados)" \
+            --title "Versão de teste $VERSAO" \
             --notes "Gerado automaticamente a partir do branch ${GITHUB_REF_NAME} (commit ${GITHUB_SHA::7}). Baixe o arquivo $APK abaixo e abra no celular."

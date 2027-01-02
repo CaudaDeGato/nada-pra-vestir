@@ -11,6 +11,14 @@ App Android pessoal de guarda-roupa e styling (Kotlin + Jetpack Compose + Room/S
 
 Cada envio de código gera um APK novo automaticamente (aba **Actions** do GitHub); o que entra no `main` vai para a página de Releases.
 
+## Trazer os dados do app antigo
+
+O identificador do app no Android é `app.nadaparavestir`. Até a versão que está na Release **"App antigo"**, era outro, e para o Android são dois apps diferentes. Para levar tudo:
+
+1. Instale o APK da Release **"App antigo"** por cima do app que já está no celular e use **Mais → Exportar tudo**.
+2. Instale o APK da **"Versão de teste"** e use **Mais → Importar dados** com o ZIP.
+3. Confira se veio tudo e só então desinstale o app antigo.
+
 ## Onde ficam os dados
 
 - Banco SQLite `nada_pra_vestir.db` (dentro do app).

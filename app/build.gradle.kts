@@ -15,7 +15,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.caudadegato.nadapravestir"
+        applicationId = "app.nadaparavestir"
         minSdk = 26
         targetSdk = 35
         versionCode = numeroBuild
