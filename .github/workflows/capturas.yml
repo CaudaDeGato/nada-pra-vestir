@@ -64,7 +64,7 @@ jobs:
           script: |
             ARG=""; if [ -n "$TESTE" ]; then ARG="-Pandroid.testInstrumentationRunnerArguments.class=$TESTE"; fi; ./gradlew connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true $ARG > teste.log 2>&1 || echo "ALGUM TESTE FALHOU" >> teste.log
             mkdir -p capturas
-            for f in $(adb shell run-as com.caudadegato.nadapravestir ls files/capturas 2>/dev/null | tr -d '\r'); do adb exec-out run-as com.caudadegato.nadapravestir cat files/capturas/$f > capturas/$f; done
+            for f in $(adb shell run-as app.nadaparavestir ls files/capturas 2>/dev/null | tr -d '\r'); do adb exec-out run-as app.nadaparavestir cat files/capturas/$f > capturas/$f; done
             ls -la capturas
 
       - name: Publicar prints na página de Releases (tag "capturas")
