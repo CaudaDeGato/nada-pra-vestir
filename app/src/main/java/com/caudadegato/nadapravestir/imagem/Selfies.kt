@@ -17,6 +17,8 @@ object Selfies {
     fun arquivo(c: Context, s: Selfie) = File(pasta(c), s.nomeArquivo)
     private fun miniatura(c: Context, nomeArquivo: String) = File(File(c.cacheDir, "miniaturas").apply { mkdirs() }, "$nomeArquivo.webp")
 
+    fun apagarMiniaturas(c: Context) { File(c.cacheDir, "miniaturas").deleteRecursively() }
+
     /** Guarda uma cópia exata da foto e põe ela no dia. */
     suspend fun guardar(c: Context, dao: CalendarioDao, origem: Uri, dia: String, registroId: Long?): Selfie = withContext(Dispatchers.IO) {
         val tipo = c.contentResolver.getType(origem)

@@ -10,6 +10,7 @@ plugins {
 val numeroBuild = 29 + (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
 
 android {
+    // Nome interno do código. O identificador que o Android enxerga é o applicationId, logo abaixo.
     namespace = "com.caudadegato.nadapravestir"
     compileSdk = 35
 

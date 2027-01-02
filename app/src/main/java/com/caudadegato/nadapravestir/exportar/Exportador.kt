@@ -9,6 +9,7 @@ import com.caudadegato.nadapravestir.imagem.Selfies
 import com.caudadegato.nadapravestir.ui.simbolosDaPeca
 import java.util.TimeZone
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -24,8 +25,10 @@ import java.util.zip.ZipOutputStream
  *  - pecas.json e pecas.csv com os dados
  *  - looks.json e looks.csv com os looks salvos
  *  - calendario.json, calendario.csv e selfies/ com o que foi usado e planejado em cada dia
+ *  - configuracoes.json com o tema, o lembrete e as outras escolhas
  *  - banco/nada_pra_vestir.db  cópia do banco SQLite inteiro
  *  - LEIA-ME.txt
+ * O [Importador] lê o banco, as selfies e as configurações; o resto é para abrir fora do app.
  */
 object Exportador {
     suspend fun exportarTudo(context: Context, banco: BancoDeDados, destino: Uri): Int = withContext(Dispatchers.IO) {
@@ -35,7 +38,13 @@ object Exportador {
         val dia = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
 
         // Garante que tudo o que está pendente vai para o arquivo principal do banco.
-        banco.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(FULL)").use { it.moveToFirst() }
+        // A primeira coluna diz se alguma leitura atrapalhou; aí a cópia sairia sem as últimas mudanças, então tenta de novo.
+        fun juntar() = banco.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(FULL)").use { it.moveToFirst() && it.getInt(0) == 0 }
+        var tentativas = 0
+        while (!juntar()) {
+            check(++tentativas < 20) { "o banco está ocupado, tente de novo" }
+            delay(100)
+        }
 
         context.contentResolver.openOutputStream(destino)!!.use { out ->
             ZipOutputStream(out).use { zip ->
@@ -132,6 +141,7 @@ object Exportador {
                 }
                 texto(zip, "calendario.json", JSONObject().put("app", "Nada Pra Vestir").put("calendario", calendarioJson).toString(2))
                 texto(zip, "calendario.csv", "\uFEFF" + calendarioCsv)
+                texto(zip, "configuracoes.json", Configuracoes.paraJson(context))
                 texto(zip, "LEIA-ME.txt", LEIA_ME)
 
                 val arquivoBanco = context.getDatabasePath(BancoDeDados.NOME_ARQUIVO)
@@ -166,8 +176,10 @@ object Exportador {
         calendario.json  O que você usou e planejou em cada dia, com as peças e as selfies.
         calendario.csv   O mesmo calendário em planilha.
         selfies/      As selfies originais, sem comprimir.
+        configuracoes.json  Tema, lembrete e outras escolhas de Configurações.
         banco/        Cópia do banco SQLite do app (abre no "DB Browser for SQLite").
 
+        Para voltar tudo para o app: Mais > Importar dados, e escolha este ZIP.
         Tudo aqui é formato aberto: dá para usar mesmo se o app deixar de existir.
     """.trimIndent()
 }

@@ -290,7 +290,7 @@ abstract class PecaDao {
 }
 
 @Database(entities = [Peca::class, Imagem::class, Opcao::class, Look::class, LookPeca::class,
-    Registro::class, RegistroPeca::class, Selfie::class], version = 8, exportSchema = false)
+    Registro::class, RegistroPeca::class, Selfie::class], version = BancoDeDados.VERSAO, exportSchema = false)
 abstract class BancoDeDados : RoomDatabase() {
     abstract fun pecas(): PecaDao
     abstract fun looks(): LookDao
@@ -298,6 +298,7 @@ abstract class BancoDeDados : RoomDatabase() {
 
     companion object {
         const val NOME_ARQUIVO = "nada_pra_vestir.db"
+        const val VERSAO = 8
 
         /** v1 -> v2: tabela de cores/tags próprias; Shorts e bermudas separados; "Estampado" renomeado. */
         private val MIGRACAO_1_2 = object : Migration(1, 2) {
@@ -418,8 +419,9 @@ abstract class BancoDeDados : RoomDatabase() {
             }
         }
 
-        fun abrir(context: Context): BancoDeDados =
-            Room.databaseBuilder(context, BancoDeDados::class.java, NOME_ARQUIVO)
+        /** [arquivo] = nome do banco do app, ou o caminho completo de outro (ex.: o que veio num ZIP). */
+        fun abrir(context: Context, arquivo: String = NOME_ARQUIVO): BancoDeDados =
+            Room.databaseBuilder(context, BancoDeDados::class.java, arquivo)
                 .addMigrations(MIGRACAO_1_2, MIGRACAO_2_3, MIGRACAO_3_4, MIGRACAO_4_5, MIGRACAO_5_6, MIGRACAO_6_7, MIGRACAO_7_8)
                 .addCallback(object : RoomDatabase.Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {

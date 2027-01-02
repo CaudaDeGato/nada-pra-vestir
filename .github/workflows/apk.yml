@@ -43,23 +43,30 @@ jobs:
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$APKSIGNER" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | grep -qi 6f9e018391c408afb505be69c9e0a71504989926c358ec44bec7055d878cdfb2
 
-      - name: Renomear APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk nada-pra-vestir.apk
+      - name: Pôr a versão no nome do APK
+        run: |
+          VERSAO=$(sed -n 's/.*"versionName": "\(.*\)".*/\1/p' app/build/outputs/apk/debug/output-metadata.json)
+          if [ -z "$VERSAO" ]; then echo "::error::Não achei a versão do app"; exit 1; fi
+          echo "VERSAO=$VERSAO" >> "$GITHUB_ENV"
+          echo "APK=nada-pra-vestir-$VERSAO.apk" >> "$GITHUB_ENV"
+          cp app/build/outputs/apk/debug/app-debug.apk "nada-pra-vestir-$VERSAO.apk"
 
       - name: Guardar APK nos artefatos
         uses: actions/upload-artifact@v4
         with:
           name: nada-pra-vestir-apk
-          path: nada-pra-vestir.apk
+          path: ${{ env.APK }}
 
       # Publica sempre no mesmo lugar: a página "Releases" -> "Versão de teste".
+      # Só a partir do main: um branch ainda em preparo não substitui o APK que está para baixar.
       - name: Publicar na página de Releases
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete teste --yes --cleanup-tag || true
-          gh release create teste nada-pra-vestir.apk \
+          gh release delete app-antigo --yes --cleanup-tag || true
+          gh release create app-antigo "$APK" \
             --prerelease \
             --target "$GITHUB_SHA" \
-            --title "Versão de teste (build $((29 + GITHUB_RUN_NUMBER)))" \
-            --notes "Gerado automaticamente a partir do branch ${GITHUB_REF_NAME} (commit ${GITHUB_SHA::7}). Baixe o arquivo nada-pra-vestir.apk abaixo e abra no celular."
+            --title "App antigo $VERSAO (só para exportar os dados)" \
+            --notes "Gerado automaticamente a partir do branch ${GITHUB_REF_NAME} (commit ${GITHUB_SHA::7}). Baixe o arquivo $APK abaixo e abra no celular."
